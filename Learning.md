@@ -1,0 +1,9 @@
+Just some things I either needed to lookup or figured out somehow
+
+## 11/25: Nix devShell
+- Scaffolded my dev shell. Setup my flake.nix, and ensured flake.lock was also included.
+- Difference between devShell and my NixOS config:
+    - Allows for separate environment from native config. A shell that "nix develop" starts will inherit from the current shell, including PATH. So anything, like git or VS Code, will remain accessible, but if a tool is in both, the devShell version takes priority.
+    - Good for this project because we want consistent environments
+- Purpose of flake.lock:
+    - Pins the version of nixpkgs that we used, where we get tools like Go and kubectl. Ensures that flake.nix produces consistent versions. Without flake.lock, an update to nixpkgs could change or even break our devShell.
