@@ -7,13 +7,24 @@ import (
 	"os"
 )
 
-// Simple go server that displays user's hostname on a given port
-// Intent, at least as of now: once running, run 'curl localhost:8080/' and it should display hostname
+var version = "dev"
+
+// Simple go server that displays hostname, app version, a message, and whether the API_STATUS token is set
 func main() {
 	// Read settings
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
+	}
+
+	msg := os.Getenv("MESSAGE")
+	if msg == "" {
+		msg = "Hello from infra-lab"
+	}
+
+	tokenStatus := "not set"
+	if os.Getenv("API_TOKEN") != "" {
+		tokenStatus = "set"
 	}
 
 	// Register handlers
@@ -25,8 +36,8 @@ func main() {
 			http.Error(w, "could not get hostname", http.StatusInternalServerError)
 			return
 		}
-		fmt.Fprintln(w, hostname)
-		})
+		fmt.Fprintf(w, "hostname: %s\nversion: %s\nmessage: %s\ntoken: %s\n", hostname, version, msg, tokenStatus)
+	})
 
 	// Start listening
 	addr := ":" + port

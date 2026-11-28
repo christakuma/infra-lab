@@ -37,3 +37,6 @@ go.work.sum
 result
 result-*
 .direnv/
+
+# Project specifics
+app/app
