@@ -10,6 +10,6 @@ Just some things I either needed to lookup or figured out somehow
 
 
 ## 11/27: Go HTTP Service
-- Built a small Go HTTP service in `app/` `GET /` returns hostname, app version, a message, and whether the API_STATUS token is set
+- Built a small Go HTTP service in `app/` `GET /` returns hostname, app version, a message, and whether the API_TOKEN is set
 - Mistakes:
     - At the start of my session, I attempted to run some go commands but got "bash: go: command not found." I did not have go installed in my system config, and go only existed in my devShell. I ran nix develop and was able to run my commands. Also took the time to add it to my system config anyways.

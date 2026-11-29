@@ -39,6 +39,10 @@ func main() {
 		fmt.Fprintf(w, "hostname: %s\nversion: %s\nmessage: %s\ntoken: %s\n", hostname, version, msg, tokenStatus)
 	})
 
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintln(w, "OK")
+	})
+
 	// Start listening
 	addr := ":" + port
 	log.Printf("listening on %s", addr)
