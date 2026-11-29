@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 )
 
@@ -66,11 +70,42 @@ func main() {
 			return
 		}
 		fmt.Fprintln(w, "OK")
-
 	})
+
+	mux.HandleFunc("GET /slow", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(5 * time.Second)
+		fmt.Fprintln(w, "")
+	})
+
+	// Listen for SIGTERM (Kubernetes, Docker stop) and Ctrl + C
+	// Set up before starting server, so no signal slips through
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop() // defer means to run this when main returns
 
 	// Start listening
 	addr := ":" + port
-	log.Printf("listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, mux))
+	srv := &http.Server{Addr: addr, Handler: mux}
+
+	// goroutine, runs concurrently with rest of program
+	go func() {
+		log.Printf("listening on %s", addr)
+		err := srv.ListenAndServe()
+		// Shutdown() makes ListenAndServe return ErrServerClosed, which we expect
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
+
+	// Block here until signal comes
+	<-ctx.Done()
+	log.Println("Shutting down...")
+
+	// Stop accepting new connections, give current connections 10 seconds at most to complete
+	shutdownctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := srv.Shutdown(shutdownctx); err != nil {
+		log.Printf("shutdown error: %v", err)
+	}
+	log.Println("Shutdown complete!")
 }
