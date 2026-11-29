@@ -15,9 +15,18 @@ Just some things I either needed to lookup or figured out somehow
     - At the start of my session, I attempted to run some go commands but got "bash: go: command not found." I did not have go installed in my system config, and go only existed in my devShell. I ran nix develop and was able to run my commands. Also took the time to add it to my system config anyways.
 
 ## 11/29
-- Built `/healthz` and `/readyz` endpoints, `/readyz` has a STARTUP_DELAY option that simulates a container's startup delay, refusing traffic until the time has passed. 
+- Built `/healthz` and `/readyz` endpoints, `/readyz` has a STARTUP_DELAY option that simulates a container's startup delay, refusing traffic until the time has passed.
+- Implemented graceful shutdown on SIGTERM.
+
 - Liveness vs readiness, and why I made both endpoints:
     - Kubernetes deals with a container according to these two states. A container that is reported as not "alive" is to be restarted, while a container that is reported as "not ready" must be prevented from taking any traffic.
+- What is SIGTERM?
+    - Basically, a polite request from the OS to a process to shutdown. The process is given a chance to cleanup before shutting down, while SIGKILL just kills it instantly. SIGINT #2 is Ctrl + C, if that helps with context.
+- What does <- do in Go?
+    - It's an operator for channels. Go uses channels as a pipe that goroutines use to pass values to each other. The arrow indicates direction of data flow. 
+    - A receiver stops the code at that line until either the pipe is nonempty or the channel closes. This is how we keep the server running, rather than just running main once and shutting down.
+- What is context in the context of Go?
+    - A cancellation signal you pass to code, so it knows when to stop (through ctx.Done()). It can be triggered by you, by a timer, or by an OS signal.
 - Mistakes:
     - Had some small issues converting the times to values I could work with. 
     - Had `startTimeDur` being calculated in the handlers rather than at the top of main (the initialization code). This sort of stuff needs to run only once, so it shouldn't be contained in handlers. Was more conscious of my placements after that.
