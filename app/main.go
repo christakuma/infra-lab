@@ -77,6 +77,29 @@ func main() {
 		fmt.Fprintln(w, "")
 	})
 
+	// Burn CPU for ?ms=N milliseconds. Used later to see CPU limits and throttling.
+	mux.HandleFunc("GET /work", func(w http.ResponseWriter, r *http.Request) {
+		const maxMS = 5000
+
+		msStr := r.URL.Query().Get("ms")
+		ms, err := strconv.Atoi(msStr)
+		if err != nil || ms <= 0 || ms > maxMS {
+			http.Error(w, fmt.Sprintf("ms must be an integer from 1 to %d", maxMS), http.StatusBadRequest)
+			return
+		}
+
+		start := time.Now()
+		deadline := start.Add(time.Duration(ms) * time.Millisecond)
+		
+		// Busy loop, keeps CPU running the whole time, unlike time.Sleep
+		x := 0
+		for time.Now().Before(deadline) {
+			x++
+		}
+
+		fmt.Fprintf(w, "requested: %dms\nelapsed: %d\niterations: %d\n", ms, time.Since(start), x)
+	})
+
 	// Listen for SIGTERM (Kubernetes, Docker stop) and Ctrl + C
 	// Set up before starting server, so no signal slips through
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
