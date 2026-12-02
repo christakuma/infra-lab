@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+	"runtime"
 )
 
 var version = "dev"
@@ -77,7 +78,7 @@ func main() {
 		fmt.Fprintln(w, "")
 	})
 
-	// Burn CPU for ?ms=N milliseconds. Used later to see CPU limits and throttling.
+	// Burn CPU for N milliseconds. Used later to see CPU limits and throttling
 	mux.HandleFunc("GET /work", func(w http.ResponseWriter, r *http.Request) {
 		const maxMS = 5000
 
@@ -97,7 +98,27 @@ func main() {
 			x++
 		}
 
-		fmt.Fprintf(w, "requested: %dms\nelapsed: %d\niterations: %d\n", ms, time.Since(start), x)
+		fmt.Fprintf(w, "requested: %dms\nelapsed: %v\niterations: %d\n", ms, time.Since(start), x)
+	})
+
+	// Grab N megabytes, hold them for 10 seconds, then release
+	// Will use later to trigger OOMKilled
+	mux.HandleFunc("GET /alloc", func(w http.ResponseWriter, r *http.Request) {
+		mb, err := strconv.Atoi(r.URL.Query().Get("mb"))
+		if err != nil || mb <= 0 || mb > 512 {
+			http.Error(w, "mb must be an integer from 1 to 512", http.StatusBadRequest)
+			return
+		}
+
+		buf := make([]byte, mb*1024*1024)
+		for i := 0; i < len(buf); i += 4096 {
+			buf[i] = 1 // Writing makes Linux actually give real RAM
+		}
+
+		time.Sleep(10 * time.Second) // Hold so we can observe 
+		runtime.KeepAlive(buf) // Stop garbage collector from freeing buf during the sleep
+
+		fmt.Fprintf(w, "held %dMB for 10 seconds", mb)
 	})
 
 	// Listen for SIGTERM (Kubernetes, Docker stop) and Ctrl + C
