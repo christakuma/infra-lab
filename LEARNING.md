@@ -30,3 +30,8 @@ Just some things I either needed to lookup or figured out somehow
 - Mistakes:
     - Had some small issues converting the times to values I could work with. 
     - Had `startTimeDur` being calculated in the handlers rather than at the top of main (the initialization code). This sort of stuff needs to run only once, so it shouldn't be contained in handlers. Was more conscious of my placements after that.
+
+## 12/1
+- Working on the memory and CPU capping simulations. 
+    - Built `/work`: runs a busy loop for N milliseconds, keeping one CPU core at ~100%. With no limit to CPU, it just uses CPU. If the container has a CPU limit and this goes over it, the kernel throttles it but doesn't kill it. It still finishes on time, but iterations drops because it got less CPU time.
+    - Built `/alloc`: allocates N MB and writes it so Linux actually holds for 10 seconds. With no limit it just uses memory. If the container has a memory limit and this exceeds it, the kernel kills the process (OOMKilled) and Kubernetes restarts it.
