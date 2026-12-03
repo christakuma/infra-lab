@@ -35,3 +35,14 @@ Just some things I either needed to lookup or figured out somehow
 - Working on the memory and CPU capping simulations. 
     - Built `/work`: runs a busy loop for N milliseconds, keeping one CPU core at ~100%. With no limit to CPU, it just uses CPU. If the container has a CPU limit and this goes over it, the kernel throttles it but doesn't kill it. It still finishes on time, but iterations drops because it got less CPU time.
     - Built `/alloc`: allocates N MB and writes it so Linux actually holds for 10 seconds. With no limit it just uses memory. If the container has a memory limit and this exceeds it, the kernel kills the process (OOMKilled) and Kubernetes restarts it.
+
+## 12/3
+- Wrote a multi-stage build Dockerfile, splitting compilation and runtime. Compilation requires some heavy tools, like the Go compiler and OS packages, while running the app only requires the finished binary. Stage 1 builds the app, and stage 2 simply receives the finished binary, allowing for a smaller image compared to a single stage approach (~8MB vs. ~800MB).
+- Exec form ENTRYPOINT (`["/app"]`):
+    - `docker stop` and Kubernetes send SIGTERM only to PID 1. Exec form runs my binary directly, so it's PID 1 and gets the signal, and graceful shutdown runs.
+    - Shell form (`ENTRYPOINT /app`) runs `/bin/sh -c /app`, so the shell is PID 1 and doesn't forward SIGTERM. The app gets SIGKILLed after the grace period (10s Docker / 30s k8s) and in-flight requests drop.
+    - Shell form is fine for quick commands. For servers, use exec form (or `exec` in the shell command).
+- Mistakes/Struggles
+    - .dockerignore paths are relative to build context, not repo root, fixed my paths appropriately.
+    - "CGO_ENABLED = 0" broke the shell command due to the spaces.
+
