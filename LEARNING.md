@@ -46,3 +46,7 @@ Just some things I either needed to lookup or figured out somehow
     - .dockerignore paths are relative to build context, not repo root, fixed my paths appropriately.
     - "CGO_ENABLED = 0" broke the shell command due to the spaces.
 
+## 12/8
+- Wrote `release.yml`. Had some confusion on how a version tag gets into `GET /` so:
+    - git tag v0.1.1 --> github.ref_name --> --build-arg VERSION --> ARG VERSION --> -ldflags -X main.version --> GET /
+        - The git tag becomes a build argument, which the Go linker bakes into the binary, so the image tag and the version that `GET /` reports always match.
