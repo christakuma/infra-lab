@@ -1,0 +1,53 @@
+# Keep 3 pods of this image running. A controller keeps re-checking this and replaces pods that die.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: infra-lab
+spec:
+  replicas: 3
+
+  selector:
+    matchLabels:
+      app: infra-lab
+
+  # The blueprint for each pod the Deployment creates.
+  template:
+    metadata:
+      labels:
+        app: infra-lab
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/christakuma/infra-lab:v0.1.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: MESSAGE
+              value: "hello from k3s"
+            - name: STARTUP_DELAY
+              value: "5"
+
+          # Readiness: "can this pod take traffic right now?"
+          # Failing = pod is removed from Service endpoints, NOT restarted.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 2 # check every 2s (default 10s) so it flips soon after the delay
+            failureThreshold: 1 # one failed check = not ready
+
+          # Liveness: "is this process still healthy, or stuck?"
+          # Failing failureThreshold times in a row = kubelet restarts the container.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 3 # 30s of failures before a restart
+
+      # Credentials for pulling the private GHCR image. Pod-level (not per container)
+      imagePullSecrets:
+        - name: ghcr-pull

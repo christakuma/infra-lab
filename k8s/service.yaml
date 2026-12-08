@@ -1,0 +1,19 @@
+# Service: a stable name + virtual IP in front of a changing set of pods.
+# Load-balances across the pods that match its selector AND are ready.
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: infra-lab
+
+spec:
+  type: ClusterIP
+
+  # Which pods get traffic.
+  selector: 
+    app: infra-lab
+
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
