@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: ghcr.io/christakuma/infra-lab:v0.1.0
+          image: ghcr.io/christakuma/infra-lab:v0.2.0
           ports:
             - containerPort: 8080
           env:
@@ -47,6 +47,12 @@ spec:
               port: 8080
             periodSeconds: 10
             failureThreshold: 3 # 30s of failures before a restart
+
+          # On delete: wait 5s before SIGTERM, so Traefik stops routing here first
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
 
       # Credentials for pulling the private GHCR image. Pod-level (not per container)
       imagePullSecrets:

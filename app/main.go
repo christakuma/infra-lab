@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"syscall"
 	"time"
-	"runtime"
 )
 
 var version = "dev"
@@ -50,6 +50,11 @@ func main() {
 	mux := http.NewServeMux()
 	// GET /{$} specifies the path that ends at /, without "{$}" all paths matching up to that point would be displayed
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		// Like a real app that's still warming up: refuse real traffic until ready
+		if time.Since(startTime) < startDelayDur {
+			http.Error(w, "starting up", http.StatusServiceUnavailable)
+			return
+		}
 		hostname, err := os.Hostname()
 		if err != nil {
 			http.Error(w, "could not get hostname", http.StatusInternalServerError)
@@ -91,7 +96,7 @@ func main() {
 
 		start := time.Now()
 		deadline := start.Add(time.Duration(ms) * time.Millisecond)
-		
+
 		// Busy loop, keeps CPU running the whole time, unlike time.Sleep
 		x := 0
 		for time.Now().Before(deadline) {
@@ -115,8 +120,8 @@ func main() {
 			buf[i] = 1 // Writing makes Linux actually give real RAM
 		}
 
-		time.Sleep(10 * time.Second) // Hold so we can observe 
-		runtime.KeepAlive(buf) // Stop garbage collector from freeing buf during the sleep
+		time.Sleep(10 * time.Second) // Hold so we can observe
+		runtime.KeepAlive(buf)       // Stop garbage collector from freeing buf during the sleep
 
 		fmt.Fprintf(w, "held %dMB for 10 seconds", mb)
 	})
