@@ -50,3 +50,25 @@ Just some things I either needed to lookup or figured out somehow
 - Wrote `release.yml`. Had some confusion on how a version tag gets into `GET /` so:
     - git tag v0.1.1 --> github.ref_name --> --build-arg VERSION --> ARG VERSION --> -ldflags -X main.version --> GET /
         - The git tag becomes a build argument, which the Go linker bakes into the binary, so the image tag and the version that `GET /` reports always match.
+- k3s on NixOS implemented.
+    - Control plane: The brain. Stores the desired state and runs loops to match it. 
+        - API Server: Everything talks through this server (kubectl, controllers, kubelets)
+        - Datastore (etcd/SQLite): Where the desired state is actually stored.
+        - Scheduler: Picks the node a new pod goes on, but does not start it.
+        - Controllers: A constant loop of - observe -> compare -> act (3 replicas wanted -> 2 exist right now -> make one)
+    - Node: The muscle. The kubelet sees pods assigned to its node and has containerd run them. 
+    - If the control plane were to go down, things would work fine except nothing self-heals or updates.
+    - In k3s, the control plane is one process, while in standard k8s each control plane component is a separate process, typically run as static pods.
+    - To turn them off (and free up RAM):
+        - `sudo systemctl stop k3s` this stops k3s, but containers can keep running; `k3s-killall.sh` does a full stop. To turn off permanently, just set `services.k3s.enable = false` and rebuild.
+- Deployment of the app
+    - Three objects here:
+        - Deployment: Keeps N copies of a pod running, replacing them gradually when the template changes. Allows for updates without downtime.
+        - Service: A stable name and virtual IP in front of changing set of pods. Otherwise the IP would constantly be changing.
+        - Ingress: HTTP routing rules (host and path -> Service), carried out by Traefik. Gets outside HTTP traffic to the right Service.
+    - Probe settings:
+        - Readiness is aggressive (every 2s, one failure = not ready) because the cost of a mistake is low: the pod just gets pulled out of the Service, and it flips back to ready quickly after STARTUP_DELAY. Liveness is patient (every 10s, 3 failures) because the cost is high: a restart. A slow GC pause or a busy /work call shouldn't kill a healthy pod.
+- Mistakes
+    - Had some issues with rolling updates. Producing new, updated, pods would work fine, but older pods would receive requests even as they've stopped listening. 
+        - The pod-to-be-deleted gets SIGTERM and stops accepting connections right away, but Traefik hasn't heard of this yet, so it keeps sending requests for a moment. 
+        - The fix was to essentially swap these. We want the router to forget the pod, then we want the pod to stop accepting connections. We do this with a preStop hook, basically just giving the router time to catchup and realize the pod has been disconnected.
