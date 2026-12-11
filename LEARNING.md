@@ -72,3 +72,10 @@ Just some things I either needed to lookup or figured out somehow
     - Had some issues with rolling updates. Producing new, updated, pods would work fine, but older pods would receive requests even as they've stopped listening. 
         - The pod-to-be-deleted gets SIGTERM and stops accepting connections right away, but Traefik hasn't heard of this yet, so it keeps sending requests for a moment. 
         - The fix was to essentially swap these. We want the router to forget the pod, then we want the pod to stop accepting connections. We do this with a preStop hook, basically just giving the router time to catchup and realize the pod has been disconnected.
+
+# 12/10
+- Made a `lab` namespace as a file and moved the app into `lab.`
+- Moved MESSAGE into a ConfigMap and pointed the deployment at it with valueFrom -> configMapKeyRef
+- Wired API_TOKEN in with secretKeyRef.
+- Mistakes
+    - curl right after apply hit an old pod mid-rollout.
