@@ -27,7 +27,10 @@ spec:
             - name: PORT
               value: "8080"
             - name: MESSAGE
-              value: "hello from k3s"
+              valueFrom:
+                configMapKeyRef:
+                  name: infra-lab-config
+                  key: MESSAGE
             - name: STARTUP_DELAY
               value: "5"
 
