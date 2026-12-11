@@ -10,7 +10,7 @@ The app is intentionally tiny. While I learned a bit more about Go, the goal isn
 - [x] Nix devShell
 - [x] Go service: `/` with hostname, version, config 
 - [x] Health endpoints, graceful shutdown, load endpoints
-- [] Kubernetes on NixOS (k3s)
+- [x] Kubernetes on NixOS (k3s)
 - [] AWS with Terraform
 - [] Diagrams and proper explanation of entire project
 
