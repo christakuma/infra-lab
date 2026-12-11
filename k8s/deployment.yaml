@@ -31,6 +31,11 @@ spec:
                 configMapKeyRef:
                   name: infra-lab-config
                   key: MESSAGE
+            - name: API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: infra-lab-secret
+                  key: API_TOKEN
             - name: STARTUP_DELAY
               value: "5"
 
