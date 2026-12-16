@@ -40,3 +40,9 @@ result-*
 
 # Project specifics
 app/app
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
