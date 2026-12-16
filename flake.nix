@@ -9,7 +9,11 @@
     { self, nixpkgs }:
     let
       system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
+      pkgs = import nixpkgs {
+        inherit system;
+        # Terraform is unfree, allow only it, nothing else
+        config.allowUnfreePredicate = pkg: builtins.elem (nixpkgs.lib.getName pkg) [ "terraform" ];
+      };
     in
     {
       devShells.${system}.default = pkgs.mkShell {
@@ -18,6 +22,8 @@
           kubectl
           k9s
           docker-client # Docker CLI only, no daemon
+          terraform
+          awscli2
         ];
       };
     };
