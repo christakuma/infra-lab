@@ -14,7 +14,7 @@ provider "aws" {
 
 variable "my_ip" {
   description = "Public IPv4 allowed to reach the server, e.g. 1.2.3.4"
-  type = string
+  type        = string
 }
 
 # Data Source: reads something that already exists, creates nothing.
@@ -30,16 +30,16 @@ resource "aws_security_group" "web" {
 
 resource "aws_vpc_security_group_ingress_rule" "http_from_me" {
   security_group_id = aws_security_group.web.id
-  ip_protocol = "tcp"
-  from_port = 80
-  to_port = 80
-  cidr_ipv4 = "${var.my_ip}/32"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+  cidr_ipv4         = "${var.my_ip}/32"
 }
 
 resource "aws_vpc_security_group_egress_rule" "all_out" {
   security_group_id = aws_security_group.web.id
-  ip_protocol = "-1" # all protocols, all ports
-  cidr_ipv4 = "0.0.0.0/0"
+  ip_protocol       = "-1" # all protocols, all ports
+  cidr_ipv4         = "0.0.0.0/0"
 }
 
 data "aws_caller_identity" "current" {}
@@ -59,17 +59,20 @@ resource "aws_iam_role" "web" {
   })
 }
 
-resource "aws_iam_role_policy" "read_ghcr_token" {
-  name = "read-ghcr-token"
+resource "aws_iam_role_policy" "read_app_params" {
+  name = "read-app-params"
   role = aws_iam_role.web.name
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Effect   = "Allow"
-        Action   = "ssm:GetParameter"
-        Resource = "arn:aws:ssm:us-east-2:${data.aws_caller_identity.current.account_id}:parameter/infra-lab/ghcr-token"
+        Effect = "Allow"
+        Action = "ssm:GetParameter"
+        Resource = [
+          "arn:aws:ssm:us-east-2:${data.aws_caller_identity.current.account_id}:parameter/infra-lab/ghcr-token",
+          "arn:aws:ssm:us-east-2:${data.aws_caller_identity.current.account_id}:parameter/infra-lab/api-token",
+        ]
       }
     ]
   })
@@ -104,11 +107,19 @@ resource "aws_instance" "web" {
       --query Parameter.Value \
       --output text)
 
+    API_TOKEN=$(aws ssm get-parameter \
+      --region us-east-2 \
+      --name /infra-lab/api-token \
+      --with-decryption \
+      --query Parameter.Value \
+      --output text)
+
     echo "$GHCR_TOKEN" | docker login ghcr.io -u christakuma --password-stdin
 
     docker run -d --restart unless-stopped \
       -p 80:8080 \
       -e MESSAGE="hello from EC2" \
+      -e API_TOKEN="$API_TOKEN" \
       ghcr.io/christakuma/infra-lab:v0.2.0
 
     # Remove the saved credentials from /root/.docker/config.json
