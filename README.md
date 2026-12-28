@@ -11,7 +11,7 @@ The app is intentionally tiny. While I learned a bit more about Go, the goal isn
 - [x] Go service: `/` with hostname, version, config 
 - [x] Health endpoints, graceful shutdown, load endpoints
 - [x] Kubernetes on NixOS (k3s)
-- [] AWS with Terraform
+- [x] AWS with Terraform
 - [] Diagrams and proper explanation of entire project
 
 ## Run it
