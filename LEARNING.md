@@ -73,9 +73,48 @@ Just some things I either needed to lookup or figured out somehow
         - The pod-to-be-deleted gets SIGTERM and stops accepting connections right away, but Traefik hasn't heard of this yet, so it keeps sending requests for a moment. 
         - The fix was to essentially swap these. We want the router to forget the pod, then we want the pod to stop accepting connections. We do this with a preStop hook, basically just giving the router time to catchup and realize the pod has been disconnected.
 
-# 12/10
+## 12/10
 - Made a `lab` namespace as a file and moved the app into `lab.`
 - Moved MESSAGE into a ConfigMap and pointed the deployment at it with valueFrom -> configMapKeyRef
 - Wired API_TOKEN in with secretKeyRef.
 - Mistakes
     - curl right after apply hit an old pod mid-rollout.
+
+## 12/28: Terraform
+- TF Commands:
+    - init: download providers and modules and connects to backend.
+    - plan: previews the difference between code and reality.
+    - apply: makes the changes and updates the state.
+    - destroy: deletes everything in state.
+- State file: A map from code addresses to real resource IDs. If we delete and run apply, Terraform would assume nothing exists and try to remake everything again. That remake could fail on name collisions (bucket names are unique) or create duplicates.
+- `.terraform.lock.hcl` vs `flake.lock`
+    - This is where the similarity between NixOS and Terraform shows. Both pin exact versions plus hashes. One pins provider versions, the other pins nixpkgs revision. Familiarity with NixOS helped a lot with my understanding of tf.
+
+## 12/28: EC2 running the app
+- `user_data` runs once at first boot (cloud-init). Editing it doesn't re-run it, so `user_data_replace_on_change = true` replaces the instance to make the new script actually run.
+- Mistakes
+    - Impatience: `curl` hung for a couple of minutes after apply, I thought things were broken. Instance was running, but cloud-init was still installing Docker and pulling the image. Nothing was listening yet, thought things might be broken. Quickly learned to expect this.
+
+## 12/28: Secrets the right way
+- State stores every resource attribute in plaintext, and even `sensitive = true` just hides the value from CLI output, not from state. So how does the instance get the token?
+    - Role -> instance profile -> SSM:
+        - An IAM role, trusted by ec2.amazonaws.com, sits inside an instance profile. The instance gets temporary credentials from the metadata service, and the script calls `ssm get-parameter --with-decryption`. This ensures only the parameter name is in the code and state, never the value itself.
+- I added `docker logout` at the end of the script because `docker login` saves the GHCR token to `/root/.docker/config.json`. Logging out removes it from disk, and the running container isn't affected since the image is already pulled.
+
+## 12/28: Remote state + CI
+- Moved state to S3. Local state breaks with CI (the runner checks out the repo without the gitignored state, so it thinks nothing exists) and with teammates (separate copies drift, and two applies can collide). It's a solo project, but this is how real teams do it.
+- `use_lockfile = true`: before plan or apply, Terraform writes a `.tflock` file next to the state in S3. If one already exists, the run stops, so two applies can't overwrite each other's state.
+- The bootstrap chicken-and-egg problem: The bucket that holds state has to exist for Terraform to use it, so it can't hold its own state. The bootstrap config therefore creates it and stores its own state locally. 
+- Removed `profile` from the provider because the Github runner has no `tf` profile, so a hardcoded profile breaks CI. Locally, I set `AWS_PROFILE=tf` and CI gets its credentials from OIDC.
+- OIDC vs stored access keys: Keys last until someone revokes them, and anyone with the key can use it. With OIDC, GitHub signs a token for each run, and AWS exchanges it for credentials that expire within an hour. GitHub stores no AWS credentials at all. More secure!
+- Ensured the CI role can only plan, not apply. This is because anyone with the ability to open a PR can edit `.github/workflows/terraform-plan.yml` in their branch, and on `pull_request` the PR's version of the workflow is what runs. If the role were admin, they could add `terraform apply` or `aws iam create-user ...` and it would run before any review. With a read-only role, the worst a bad actor could do is read my infrastructure's config. Instead of write permissions, I simply `terraform apply` manually after merges. This could be made into a separate role with write permissions, with an appropriate trust policy. 
+- Mistakes
+    - AuthFailure partway through apply: EC2 rejected my credentials while STS, IAM and SSM still worked. I tested each service to narrow it down, and a fresh `aws login --profile default` fixed it.
+    - `aws login` errored because `AWS_PROFILE=tf` made it target `tf`, which only uses `credential_process`. I had to log in to the source profile with `aws login --profile default`.
+
+## 12/28: Modules
+- A module is a folder of `.tf` files that you call like a function. Variables are its inputs, outputs are the return values, and the caller sees only the outputs, nothing inside.
+- Without `moved`, every address changes so Terraform plans to destroy and recreate all resources. This would make a new instance with a new IP and cause downtime. 
+- Still had to `apply` even though the plan said 0 changes, because `plan` never writes state. The apply recorded the new `module.app_host.*` addresses in the S3 state. Without it, CI and anyone else would still see the old addresses.
+- Mistakes
+    - Tainted security group after the failed apply: the SG got created, but Terraform's wait for it failed (AuthFailure), so it couldn't confirm the SG was finished and marked it tainted. The next apply destroyed it and made a fresh one (new ID). Tainted = "exists, but Terraform doesn't trust it," so it gets replaced.
