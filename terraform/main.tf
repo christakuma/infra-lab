@@ -38,7 +38,7 @@ resource "aws_vpc_security_group_ingress_rule" "http_from_me" {
 
 resource "aws_vpc_security_group_egress_rule" "all_out" {
   security_group_id = aws_security_group.web.id
-  ip_protocol       = "-1" # all protocols, all ports
+  ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 }
 
