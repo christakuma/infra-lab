@@ -5,11 +5,18 @@ terraform {
       version = "~> 6.0"
     }
   }
+
+  backend "s3" {
+    bucket       = "infra-lab-tfstate-389338904744"
+    key          = "infra-lab/terraform.tfstate"
+    region       = "us-east-2"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
 
 provider "aws" {
-  region  = "us-east-2"
-  profile = "tf"
+  region = "us-east-2"
 }
 
 variable "my_ip" {
